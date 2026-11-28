@@ -1,0 +1,52 @@
+services:
+  - type: web
+    name: pennypilot-backend
+    runtime: python
+    region: singapore
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: false
+      - key: DATABASE_URL
+        sync: false          # You will paste the Neon URL in Render dashboard
+      - key: SECRET_KEY
+        generateValue: true  # Render auto-generates a secure random key
+      - key: ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: 1440
+      - key: ALLOWED_ORIGINS
+        sync: false          # You will paste your Vercel URL after deploying frontend
+      - key: FRONTEND_URL
+        sync: false          # Same as ALLOWED_ORIGINS — your Vercel URL
+      - key: SMTP_HOST
+        value: smtp-relay.brevo.com
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_USE_TLS
+        value: true
+      - key: SMTP_USERNAME
+        sync: false          # Paste from your local .env
+      - key: SMTP_PASSWORD
+        sync: false          # Paste from your local .env
+      - key: SMTP_FROM_EMAIL
+        value: alexa169691@gmail.com
+      - key: SMTP_FROM_NAME
+        value: PennyPilot
+      - key: GOOGLE_CLIENT_ID
+        sync: false          # Paste from your local .env
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false          # Paste from your local .env
+      - key: GEMINI_API_KEY
+        value: ""
+      - key: GROQ_API_KEY
+        value: ""
+      - key: DEFAULT_TIMEZONE
+        value: Asia/Kolkata
+      - key: DEFAULT_CURRENCY
+        value: INR
