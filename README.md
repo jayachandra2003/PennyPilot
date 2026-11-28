@@ -1,7 +1,6 @@
 # PennyPilot
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-pennypilot--frontend.vercel.app-0F766E?style=flat&logo=vercel&logoColor=white)](https://pennypilot-frontend.vercel.app)
-[![API Docs](https://img.shields.io/badge/API%20Docs-Swagger%20UI-009688?style=flat&logo=fastapi&logoColor=white)](https://pennypilot-jkq6.onrender.com/api/v1/docs)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -11,7 +10,7 @@
 
 > An intelligent, privacy-first personal finance platform combining deterministic integer accounting, grounded AI intelligence, and multi-format receipt digitization.
 
-**Live Application:** [https://pennypilot-frontend.vercel.app](https://pennypilot-frontend.vercel.app) · **Swagger API Docs:** [https://pennypilot-jkq6.onrender.com/api/v1/docs](https://pennypilot-jkq6.onrender.com/api/v1/docs)
+**Live Application:** [https://pennypilot-frontend.vercel.app](https://pennypilot-frontend.vercel.app)
 
 ---
 
@@ -19,10 +18,10 @@
 
 PennyPilot is deployed on a zero-budget cloud stack for portfolio demonstration:
 
-| Layer | Service | URL / Notes |
-|-------|---------|-------------|
+| Layer | Service | Details |
+|-------|---------|---------|
 | **Frontend (React PWA)** | Vercel | [https://pennypilot-frontend.vercel.app](https://pennypilot-frontend.vercel.app) |
-| **Backend (FastAPI)** | Render (Free Tier) | [https://pennypilot-jkq6.onrender.com/api/v1/docs](https://pennypilot-jkq6.onrender.com/api/v1/docs) ([`/health`](https://pennypilot-jkq6.onrender.com/health)) |
+| **Backend (FastAPI)** | Render (Free Tier) | Hosted Python ASGI API Service |
 | **Database** | Neon PostgreSQL | Serverless PostgreSQL (`ap-southeast-1`) |
 
 > **Cold-Start Note:** The backend runs on Render's free instance tier, which spins down after 15 minutes of inactivity. The very first request after idle takes ~45–50 seconds to wake the container; subsequent requests run normally.
