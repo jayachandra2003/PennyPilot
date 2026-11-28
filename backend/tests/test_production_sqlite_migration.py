@@ -63,7 +63,7 @@ def test_fresh_sqlite_migration():
         # 3. Check Alembic version
         cursor.execute("SELECT version_num FROM alembic_version;")
         version = cursor.fetchone()[0]
-        assert version == "e4f5a6b7c8d9", f"Expected head version 'e4f5a6b7c8d9', got '{version}'"
+        assert version == "f7a8b9c0d1e2", f"Expected head version 'f7a8b9c0d1e2', got '{version}'"
 
         # 4. Check SQLite integrity
         cursor.execute("PRAGMA integrity_check;")

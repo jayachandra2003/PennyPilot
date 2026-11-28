@@ -92,3 +92,7 @@ class DeleteAccountRequest(BaseModel):
     confirmation_phrase: str
     password: Optional[str] = None
 
+
+class OAuthExchangeRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=256)
+

@@ -96,7 +96,7 @@ def test_stage5a_disposable_migration():
 
         upgraded_stats = get_db_stats(DISPOSABLE_DB_PATH)
         print(f"Post-Upgrade Stats: {upgraded_stats}")
-        assert upgraded_stats["alembic_version"] == "e4f5a6b7c8d9", f"Expected version e4f5a6b7c8d9, got {upgraded_stats['alembic_version']}"
+        assert upgraded_stats["alembic_version"] == "f7a8b9c0d1e2", f"Expected version f7a8b9c0d1e2, got {upgraded_stats['alembic_version']}"
         assert "oauth_accounts" in upgraded_stats["tables"], "oauth_accounts table missing"
         assert "oauth_transactions" in upgraded_stats["tables"], "oauth_transactions table missing"
         assert "sessions" in upgraded_stats["tables"], "sessions table missing"
@@ -216,7 +216,7 @@ def test_stage5a_disposable_migration():
 
         reupgraded_stats = get_db_stats(DISPOSABLE_DB_PATH)
         print(f"Post Re-Upgrade Stats: {reupgraded_stats}")
-        assert reupgraded_stats["alembic_version"] == "e4f5a6b7c8d9"
+        assert reupgraded_stats["alembic_version"] == "f7a8b9c0d1e2"
         assert reupgraded_stats["users"] == canonical_stats_before["users"]
         assert reupgraded_stats["transactions_total"] == canonical_stats_before["transactions_total"]
         assert reupgraded_stats["budgets"] == canonical_stats_before["budgets"]

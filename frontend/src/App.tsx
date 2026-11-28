@@ -173,7 +173,11 @@ function MainDashboard() {
 
   // Email verification route
   const verifyToken = !isResetRoute ? rawToken : null;
-  const verifyStatus = searchParams.get("status") as "success" | "expired" | "invalid" | null;
+  const rawStatus = searchParams.get("status");
+  const verifyStatus =
+    rawStatus === "success" || rawStatus === "expired" || rawStatus === "invalid"
+      ? rawStatus
+      : null;
   const verifyEmailParam = searchParams.get("email");
   const isVerifyRoute = typeof window !== "undefined" && !isResetRoute && (window.location.pathname.includes("/verify-email") || !!verifyToken || !!verifyStatus);
   const [isVerificationModalOpen, setIsVerificationModalOpen] = useState<boolean>(isVerifyRoute);

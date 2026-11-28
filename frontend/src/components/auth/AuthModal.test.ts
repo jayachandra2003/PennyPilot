@@ -86,12 +86,12 @@ describe("Google OAuth Frontend Integration Unit Tests", () => {
     expect(mockReplaceState).toHaveBeenCalledWith({}, "Title", "/login");
   });
 
-  it("detects ?auth=success and cleans query string on successful OAuth callback", () => {
+  it("detects ?auth=success&code=... and cleans query string on successful OAuth callback", () => {
     const mockReplaceState = vi.fn();
     (globalThis as unknown as { window: any }).window = {
       location: {
         pathname: "/",
-        search: "?auth=success",
+        search: "?auth=success&code=single_use_exchange_code",
         hash: "",
       },
       history: {
@@ -101,9 +101,12 @@ describe("Google OAuth Frontend Integration Unit Tests", () => {
 
     const searchParams = new URLSearchParams(window.location.search);
     const isSuccess = searchParams.get("auth") === "success";
+    const code = searchParams.get("code");
     expect(isSuccess).toBe(true);
+    expect(code).toBe("single_use_exchange_code");
 
     searchParams.delete("auth");
+    searchParams.delete("code");
     const remainingQuery = searchParams.toString();
     const cleanUrl = window.location.pathname + (remainingQuery ? `?${remainingQuery}` : "") + (window.location.hash || "");
 

@@ -1001,6 +1001,27 @@ export function getGoogleOAuthLoginUrl(): string {
 }
 
 /**
+ * Exchanges a single-use short-lived OAuth callback code for a JWT access token
+ * so cross-origin SPAs authenticate reliably without third-party cookies.
+ */
+export async function exchangeGoogleOAuthCode(code: string): Promise<AuthResponse> {
+  const res = await fetchWithTimeout(`${API_BASE_URL}/auth/google/exchange`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+  if (!res.ok) {
+    const message = await extractErrorMessage(res, "Failed to complete Google sign-in.");
+    throw new Error(message);
+  }
+  const data: AuthResponse = await res.json();
+  if (data.access_token) {
+    setStoredToken(data.access_token);
+  }
+  return data;
+}
+
+/**
  * Initiates Google OAuth account linking for the currently authenticated user.
  * Returns { authorization_url: string } and sets the single-use transaction cookie.
  */

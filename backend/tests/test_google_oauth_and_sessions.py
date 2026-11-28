@@ -999,3 +999,100 @@ async def test_verify_google_id_token_nonce_mismatch(mock_google):
         )
     assert exc_info.value.error_code == "nonce_mismatch"
 
+
+def test_render_vercel_split_settings_and_oauth_redirect(isolated_db):
+    """Verify Render + Vercel split deployment resolves backend callback URI and frontend redirect base."""
+    from app.core.config import Settings
+
+    render_settings = Settings(
+        ENVIRONMENT="production",
+        DATABASE_URL="postgresql://test:test@localhost:5432/pennypilot_test",
+        SECRET_KEY="a" * 64,
+        FRONTEND_URL="https://pennypilot-frontend.vercel.app",
+        ALLOWED_ORIGINS="https://pennypilot-frontend.vercel.app",
+        RENDER_EXTERNAL_URL="https://pennypilot-jkq6.onrender.com",
+    )
+    assert render_settings.FRONTEND_BASE_URL == "https://pennypilot-frontend.vercel.app"
+    assert render_settings.BACKEND_BASE_URL == "https://pennypilot-jkq6.onrender.com"
+    assert render_settings.GOOGLE_REDIRECT_URI == "https://pennypilot-jkq6.onrender.com/api/v1/auth/google/callback"
+
+    # Also test fallback host detection when hitting Render host with localhost default settings
+    client.cookies.clear()
+    res = client.get(
+        "/api/v1/auth/google/login",
+        headers={"x-forwarded-host": "pennypilot-jkq6.onrender.com", "x-forwarded-proto": "https"},
+        follow_redirects=False,
+    )
+    assert res.status_code == 302
+    location = res.headers.get("location", "")
+    assert "redirect_uri=https%3A%2F%2Fpennypilot-jkq6.onrender.com%2Fapi%2Fv1%2Fauth%2Fgoogle%2Fcallback" in location
+
+
+@pytest.mark.asyncio
+async def test_google_oauth_single_use_exchange_code_flow(isolated_db, mock_google):
+    """Cross-origin OAuth login issues a single-use exchange code that exchanges once for a JWT."""
+    from urllib.parse import parse_qs, urlparse
+
+    client.cookies.clear()
+    db = isolated_db()
+    state = "exchange_flow_state_123"
+    nonce = "exchange_flow_nonce_123"
+    state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
+    txn_id = "exchange_txn_001"
+
+    txn = OAuthTransaction(
+        id=txn_id,
+        state_hash=state_hash,
+        code_verifier="mock_pkce_verifier_string_exchange_test_123456",
+        nonce=nonce,
+        purpose="login",
+        created_at=datetime.now(timezone.utc),
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+        consumed_at=None,
+    )
+    db.add(txn)
+    db.commit()
+    db.close()
+
+    cookie_val = create_oauth_transaction_cookie_value(txn_id, state_hash)
+    client.cookies[settings.OAUTH_TXN_COOKIE_NAME] = cookie_val
+
+    access_tok = "ya29.exchange_test_token"
+    id_tok = mock_google.issue_id_token(
+        sub="google_sub_exchange_123",
+        email="exchange.user@pennypilot.in",
+        nonce=nonce,
+        access_token=access_tok,
+    )
+
+    with mock.patch(
+        "app.api.v1.endpoints.auth.exchange_google_code_for_tokens",
+        return_value={"id_token": id_tok, "access_token": access_tok},
+    ), mock.patch(
+        "app.services.google_oauth.fetch_google_jwks",
+        return_value=mock_google.jwks,
+    ):
+        res = client.get(
+            f"/api/v1/auth/google/callback?code=auth_code_123&state={state}",
+            follow_redirects=False,
+        )
+        assert res.status_code == 302
+        location = res.headers.get("location", "")
+        parsed = urlparse(location)
+        qs = parse_qs(parsed.query)
+        assert qs.get("auth") == ["success"]
+        exchange_code = qs.get("code", [None])[0]
+        assert exchange_code
+
+    # Exchange code once without relying on cookies -> must return JWT & user
+    client.cookies.clear()
+    ex_res = client.post("/api/v1/auth/google/exchange", json={"code": exchange_code})
+    assert ex_res.status_code == 200
+    data = ex_res.json()
+    assert data["access_token"]
+    assert data["token_type"] == "bearer"
+    assert data["user"]["email"] == "exchange.user@pennypilot.in"
+
+    # Replaying same exchange code must fail
+    replay_res = client.post("/api/v1/auth/google/exchange", json={"code": exchange_code})
+    assert replay_res.status_code == 401

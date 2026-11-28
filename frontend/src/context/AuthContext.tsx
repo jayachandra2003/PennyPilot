@@ -3,6 +3,7 @@ import type { AuthResponse, UserProfile } from "../lib/api";
 import {
   apiLogout,
   clearStoredToken,
+  exchangeGoogleOAuthCode,
   fetchCurrentUser,
   getStoredToken,
   login as apiLogin,
@@ -44,16 +45,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const existing = getStoredToken();
 
     // Check for Google OAuth success callback signal
+    let oauthCode: string | null = null;
     if (typeof window !== "undefined") {
       const searchParams = new URLSearchParams(window.location.search);
       if (searchParams.get("auth") === "success") {
         setExplicitlyLoggedOut(false);
+        oauthCode = searchParams.get("code");
         if (window.history?.replaceState) {
           searchParams.delete("auth");
+          searchParams.delete("code");
           const remainingQuery = searchParams.toString();
           const cleanUrl = window.location.pathname + (remainingQuery ? `?${remainingQuery}` : "") + (window.location.hash || "");
           window.history.replaceState({}, document.title, cleanUrl);
         }
+      }
+    }
+
+    if (oauthCode) {
+      try {
+        const auth = await exchangeGoogleOAuthCode(oauthCode);
+        setUser(auth.user);
+        setToken(auth.access_token || null);
+        setExplicitlyLoggedOut(false);
+        setIsLoading(false);
+        return;
+      } catch {
+        // Fall through to cookie / token verification below
       }
     }
 

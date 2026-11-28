@@ -90,13 +90,25 @@ def build_google_authorization_url(
     now = datetime.now(timezone.utc)
     expires_at = now + timedelta(seconds=300)  # 5 minutes validity
 
-    # Dynamically resolve redirect_uri matching active public or local origin
+    # Dynamically resolve redirect_uri matching active tunnel, configured production backend, or local dev
     base_url = settings.resolve_base_url(request)
-    if ":5173" in base_url or "localhost" in base_url or "127.0.0.1" in base_url:
-        redirect_base = f"{settings.BACKEND_BASE_URL}{settings.API_V1_STR}"
+    if ".trycloudflare.com" in base_url.lower():
+        resolved_redirect_uri = f"{base_url}{settings.API_V1_STR}/auth/google/callback"
+    elif settings.GOOGLE_REDIRECT_URI and settings.GOOGLE_REDIRECT_URI.strip():
+        resolved_redirect_uri = settings.GOOGLE_REDIRECT_URI.strip()
     else:
-        redirect_base = f"{base_url}{settings.API_V1_STR}"
-    resolved_redirect_uri = f"{redirect_base}/auth/google/callback"
+        resolved_redirect_uri = f"{settings.BACKEND_BASE_URL}{settings.API_V1_STR}/auth/google/callback"
+
+    # Fallback: if running behind a deployed host (e.g. Render) without explicit BACKEND_BASE_URL/GOOGLE_REDIRECT_URI
+    if request and ("localhost" in resolved_redirect_uri or "127.0.0.1" in resolved_redirect_uri):
+        f_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").strip().split(",")[0].strip()
+        if f_host and f_host not in ("testserver", "localhost", "127.0.0.1") and not f_host.startswith(("localhost:", "127.0.0.1:")):
+            host_only = f_host.split(":")[0].lower()
+            if host_only.endswith((".onrender.com", ".trycloudflare.com")) or settings.is_origin_allowed(f_host):
+                f_proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "https"
+                if host_only.endswith((".onrender.com", ".trycloudflare.com")):
+                    f_proto = "https"
+                resolved_redirect_uri = f"{f_proto}://{f_host}{settings.API_V1_STR}/auth/google/callback"
 
     user_agent_hash = None
     ip_address = None
@@ -206,6 +218,64 @@ def validate_and_consume_oauth_transaction(
     if not txn:
         raise OAuthValidationError("transaction_not_found")
     return txn
+
+
+def create_oauth_login_exchange_code(db: Session, user_id: str) -> str:
+    """
+    Create a short-lived (60s), single-use exchange code stored hashed in oauth_transactions
+    so cross-origin SPAs (e.g., Vercel -> Render) can obtain a Bearer JWT without third-party cookies.
+    """
+    raw_code = secrets.token_urlsafe(32)
+    code_hash = hashlib.sha256(raw_code.encode("utf-8")).hexdigest()
+    now = datetime.now(timezone.utc)
+    txn = OAuthTransaction(
+        id=secrets.token_urlsafe(32),
+        state_hash=code_hash,
+        code_verifier="oauth_exchange",
+        nonce=secrets.token_urlsafe(16),
+        purpose="exchange",
+        user_id=user_id,
+        created_at=now,
+        expires_at=now + timedelta(seconds=60),
+        consumed_at=None,
+    )
+    db.add(txn)
+    db.commit()
+    return raw_code
+
+
+def consume_oauth_login_exchange_code(db: Session, raw_code: Optional[str]) -> User:
+    """Atomically consume a single-use OAuth exchange code and return the active User."""
+    if not raw_code or not raw_code.strip():
+        raise OAuthValidationError("invalid_or_expired_exchange_code", "Missing OAuth exchange code")
+
+    code_hash = hashlib.sha256(raw_code.strip().encode("utf-8")).hexdigest()
+    now_utc = datetime.now(timezone.utc)
+
+    stmt = (
+        update(OAuthTransaction)
+        .where(
+            OAuthTransaction.state_hash == code_hash,
+            OAuthTransaction.purpose == "exchange",
+            OAuthTransaction.consumed_at.is_(None),
+            OAuthTransaction.expires_at > now_utc,
+        )
+        .values(consumed_at=now_utc)
+    )
+    result = db.execute(stmt)
+    db.commit()
+
+    if result.rowcount != 1:
+        raise OAuthValidationError("invalid_or_expired_exchange_code", "OAuth sign-in code is invalid or expired")
+
+    txn = db.query(OAuthTransaction).filter(OAuthTransaction.state_hash == code_hash).first()
+    if not txn or not txn.user_id:
+        raise OAuthValidationError("invalid_or_expired_exchange_code", "OAuth user record not found")
+
+    user = db.query(User).filter(User.id == txn.user_id, User.is_active == True).first()
+    if not user:
+        raise OAuthValidationError("account_deactivated", "Account is deactivated or unavailable")
+    return user
 
 
 async def exchange_google_code_for_tokens(

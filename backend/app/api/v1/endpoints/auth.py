@@ -21,6 +21,7 @@ from app.models.session import UserSession
 from app.models.user import User
 from app.schemas.user import (
     ForgotPasswordRequest,
+    OAuthExchangeRequest,
     RegisterResponse,
     ResendVerificationRequest,
     ResetPasswordRequest,
@@ -36,6 +37,8 @@ from app.services.email_service import is_smtp_configured, send_verification_ema
 from app.services.google_oauth import (
     OAuthValidationError,
     build_google_authorization_url,
+    consume_oauth_login_exchange_code,
+    create_oauth_login_exchange_code,
     exchange_google_code_for_tokens,
     make_oauth_redirect_with_cleanup,
     validate_and_consume_oauth_transaction,
@@ -645,11 +648,43 @@ async def google_oauth_callback(
         db.commit()
         db.refresh(user)
 
-    # Issue server-side session and cookies
+    # Issue server-side session, cookies, and short-lived single-use exchange code
     session_rec, raw_session_token = create_session(db, user.id, request)
-    response = make_oauth_redirect_with_cleanup(f"{public_base}/?auth=success", request=request)
-    set_session_cookies(response, raw_session_token, request=request)
+    exchange_code = create_oauth_login_exchange_code(db, str(user.id))
+    response = make_oauth_redirect_with_cleanup(f"{public_base}/?auth=success&code={exchange_code}", request=request)
+    if raw_session_token:
+        set_session_cookies(response, raw_session_token, request=request)
     return response
+
+
+@router.post("/google/exchange", response_model=TokenResponse)
+def exchange_google_oauth_code(
+    payload: OAuthExchangeRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    """
+    Atomically exchange a short-lived single-use OAuth callback code for a JWT access token.
+    Enables cross-origin SPAs (e.g., Vercel -> Render) to authenticate reliably without third-party cookies.
+    """
+    try:
+        user = consume_oauth_login_exchange_code(db, payload.code)
+    except OAuthValidationError as e:
+        raise UnauthorizedException(message=e.message, code=e.error_code.upper())
+
+    user_id = str(user.id)
+    token = create_access_token(subject=user_id)
+    user_response = UserResponse.model_validate(user)
+
+    try:
+        _, raw_session_token = create_session(db, user_id, request)
+        if raw_session_token:
+            set_session_cookies(response, raw_session_token, request=request)
+    except Exception:
+        pass
+
+    return TokenResponse(access_token=token, user=user_response)
 
 
 @router.delete("/google/unlink", response_model=UserResponse)

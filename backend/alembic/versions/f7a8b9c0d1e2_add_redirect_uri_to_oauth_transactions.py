@@ -19,12 +19,20 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    with op.batch_alter_table('oauth_transactions', schema=None) as batch_op:
-        batch_op.add_column(
-            sa.Column('redirect_uri', sa.String(length=512), nullable=True)
-        )
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    columns = {col['name'] for col in inspector.get_columns('oauth_transactions')}
+    if 'redirect_uri' not in columns:
+        with op.batch_alter_table('oauth_transactions', schema=None) as batch_op:
+            batch_op.add_column(
+                sa.Column('redirect_uri', sa.String(length=512), nullable=True)
+            )
 
 
 def downgrade() -> None:
-    with op.batch_alter_table('oauth_transactions', schema=None) as batch_op:
-        batch_op.drop_column('redirect_uri')
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    columns = {col['name'] for col in inspector.get_columns('oauth_transactions')}
+    if 'redirect_uri' in columns:
+        with op.batch_alter_table('oauth_transactions', schema=None) as batch_op:
+            batch_op.drop_column('redirect_uri')

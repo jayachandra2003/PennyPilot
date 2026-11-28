@@ -98,6 +98,7 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:5173"
     BACKEND_BASE_URL: str = "http://localhost:8000"
     PUBLIC_BASE_URL: str = ""
+    RENDER_EXTERNAL_URL: str = ""
 
     def resolve_base_url(self, request: Optional[Any] = None) -> str:
         """
@@ -121,8 +122,18 @@ class Settings(BaseSettings):
             f_host = request.headers.get("x-forwarded-host") or request.headers.get("host")
             if f_host:
                 f_host = f_host.strip().split(",")[0].strip()
-                # If request host is the backend's direct port (:8000), target must be the frontend URL
-                if f_host.endswith(":8000"):
+                backend_host = (
+                    self.BACKEND_BASE_URL.lower()
+                    .replace("https://", "")
+                    .replace("http://", "")
+                    .split("/")[0]
+                )
+                # If request host is the backend's direct host (:8000 or deployed API domain), target must be the frontend URL
+                if f_host.endswith(":8000") or (
+                    backend_host
+                    and backend_host not in ("localhost:8000", "127.0.0.1:8000")
+                    and f_host.lower() == backend_host
+                ):
                     return self.FRONTEND_BASE_URL.rstrip("/")
                 f_proto = request.headers.get("x-forwarded-proto") or request.url.scheme
                 if "trycloudflare.com" in f_host.lower():
@@ -195,14 +206,25 @@ class Settings(BaseSettings):
         local development and production deployment.
         """
         if self.FRONTEND_BASE_URL:
-            self.FRONTEND_BASE_URL = self.FRONTEND_BASE_URL.rstrip("/")
+            self.FRONTEND_BASE_URL = self.FRONTEND_BASE_URL.strip().rstrip("/")
         if self.FRONTEND_URL:
-            self.FRONTEND_URL = self.FRONTEND_URL.rstrip("/")
-        else:
+            self.FRONTEND_URL = self.FRONTEND_URL.strip().rstrip("/")
+
+        # Synchronize FRONTEND_URL and FRONTEND_BASE_URL when only one was overridden
+        default_fe = "http://localhost:5173"
+        if self.FRONTEND_URL and self.FRONTEND_URL != default_fe and self.FRONTEND_BASE_URL == default_fe:
+            self.FRONTEND_BASE_URL = self.FRONTEND_URL
+        elif not self.FRONTEND_URL or (self.FRONTEND_URL == default_fe and self.FRONTEND_BASE_URL != default_fe):
             self.FRONTEND_URL = self.FRONTEND_BASE_URL
 
+        if self.RENDER_EXTERNAL_URL:
+            self.RENDER_EXTERNAL_URL = self.RENDER_EXTERNAL_URL.strip().rstrip("/")
+
         if self.BACKEND_BASE_URL:
-            self.BACKEND_BASE_URL = self.BACKEND_BASE_URL.rstrip("/")
+            self.BACKEND_BASE_URL = self.BACKEND_BASE_URL.strip().rstrip("/")
+
+        if self.RENDER_EXTERNAL_URL and self.BACKEND_BASE_URL == "http://localhost:8000":
+            self.BACKEND_BASE_URL = self.RENDER_EXTERNAL_URL
 
         # Dynamically set GOOGLE_REDIRECT_URI from BACKEND_BASE_URL if not explicitly specified
         if not self.GOOGLE_REDIRECT_URI or not self.GOOGLE_REDIRECT_URI.strip():
