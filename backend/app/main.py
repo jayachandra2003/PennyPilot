@@ -152,7 +152,17 @@ def create_application() -> FastAPI:
     # Include Versioned API Router
     app.include_router(api_router, prefix=settings.API_V1_STR)
 
-    # Convenience root health check for container probes (Render/Docker)
+    # Root metadata & convenience health check for container probes (Render/Docker)
+    @app.get("/", tags=["System"])
+    def root_index():
+        return {
+            "service": settings.PROJECT_NAME,
+            "version": settings.VERSION,
+            "status": "running",
+            "docs": f"{settings.API_V1_STR}/docs",
+            "health": "/health",
+        }
+
     @app.get("/health", tags=["System"])
     def root_health():
         return {"status": "ok", "service": settings.PROJECT_NAME, "version": settings.VERSION}

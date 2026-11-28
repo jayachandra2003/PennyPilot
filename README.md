@@ -1,17 +1,17 @@
 # PennyPilot
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-pennypilot--frontend.vercel.app-0F766E?style=flat&logo=vercel&logoColor=white)](https://pennypilot-frontend.vercel.app)
-[![API Docs](https://img.shields.io/badge/API%20Docs-Swagger%20UI-009688?style=flat&logo=fastapi&logoColor=white)](https://pennypilot-jkq6.onrender.com/docs)
+[![API Docs](https://img.shields.io/badge/API%20Docs-Swagger%20UI-009688?style=flat&logo=fastapi&logoColor=white)](https://pennypilot-jkq6.onrender.com/api/v1/docs)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Enabled-5A0FC8?logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
-[![Tests](https://img.shields.io/badge/Tests-288%20Passed-success)](https://github.com/jayachandra2003/PennyPilot)
+[![Tests](https://img.shields.io/badge/Tests-289%20Passed-success)](https://github.com/jayachandra2003/PennyPilot)
 
 > An intelligent, privacy-first personal finance platform combining deterministic integer accounting, grounded AI intelligence, and multi-format receipt digitization.
 
-**Live Application:** [https://pennypilot-frontend.vercel.app](https://pennypilot-frontend.vercel.app) · **Swagger API Docs:** [https://pennypilot-jkq6.onrender.com/docs](https://pennypilot-jkq6.onrender.com/docs)
+**Live Application:** [https://pennypilot-frontend.vercel.app](https://pennypilot-frontend.vercel.app) · **Swagger API Docs:** [https://pennypilot-jkq6.onrender.com/api/v1/docs](https://pennypilot-jkq6.onrender.com/api/v1/docs)
 
 ---
 
@@ -22,7 +22,7 @@ PennyPilot is deployed on a zero-budget cloud stack for portfolio demonstration:
 | Layer | Service | URL / Notes |
 |-------|---------|-------------|
 | **Frontend (React PWA)** | Vercel | [https://pennypilot-frontend.vercel.app](https://pennypilot-frontend.vercel.app) |
-| **Backend (FastAPI)** | Render (Free Tier) | [https://pennypilot-jkq6.onrender.com](https://pennypilot-jkq6.onrender.com) ([`/health`](https://pennypilot-jkq6.onrender.com/health)) |
+| **Backend (FastAPI)** | Render (Free Tier) | [https://pennypilot-jkq6.onrender.com/api/v1/docs](https://pennypilot-jkq6.onrender.com/api/v1/docs) ([`/health`](https://pennypilot-jkq6.onrender.com/health)) |
 | **Database** | Neon PostgreSQL | Serverless PostgreSQL (`ap-southeast-1`) |
 
 > **Cold-Start Note:** The backend runs on Render's free instance tier, which spins down after 15 minutes of inactivity. The very first request after idle takes ~45–50 seconds to wake the container; subsequent requests run normally.
@@ -124,7 +124,7 @@ Full desktop capabilities encapsulated in an ergonomic mobile layout with bottom
 │ Authentication    │ Google OAuth 2.0 (PKCE + Single-Use Exchange), Bcrypt, PyJWT,      │
 │                   │ Session & CSRF Protection                                          │
 │ AI & Vision       │ RapidOCR (ONNX Runtime), Gemini Flash / Local Ollama Fallbacks     │
-│ Quality & Testing │ Pytest (173 tests), Vitest (115 tests), Full TypeScript Validation │
+│ Quality & Testing │ Pytest (174 tests), Vitest (115 tests), Full TypeScript Validation │
 └───────────────────┴────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -212,7 +212,7 @@ alembic upgrade head
 # Start development server on port 8000
 uvicorn app.main:app --reload --port 8000
 ```
-Backend API interactive documentation is available at `http://localhost:8000/docs`.
+Backend API interactive documentation is available at `http://localhost:8000/api/v1/docs`.
 
 ### 3. Frontend Setup
 ```bash
@@ -289,7 +289,7 @@ GOOGLE_REDIRECT_URI=http://localhost:8000/api/v1/auth/google/callback
 
 PennyPilot enforces comprehensive automated testing across both client and server:
 
-### Run Backend Tests (173 Tests)
+### Run Backend Tests (174 Tests)
 ```bash
 # From repository root
 pytest backend/tests

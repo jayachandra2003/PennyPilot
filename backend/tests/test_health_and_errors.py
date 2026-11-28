@@ -5,6 +5,14 @@ from app.main import app
 client = TestClient(app)
 
 
+def test_root_index_check():
+    response = client.get("/")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "running"
+    assert data["docs"] == "/api/v1/docs"
+
+
 def test_root_health_check():
     response = client.get("/health")
     assert response.status_code == 200
