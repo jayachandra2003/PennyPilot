@@ -1,13 +1,31 @@
 # PennyPilot
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-pennypilot--frontend.vercel.app-0F766E?style=flat&logo=vercel&logoColor=white)](https://pennypilot-frontend.vercel.app)
+[![API Docs](https://img.shields.io/badge/API%20Docs-Swagger%20UI-009688?style=flat&logo=fastapi&logoColor=white)](https://pennypilot-jkq6.onrender.com/docs)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PWA Ready](https://img.shields.io/badge/PWA-Enabled-5A0FC8?logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
-[![Tests](https://img.shields.io/badge/Tests-286%20Passed-success)](https://github.com/jayachandra2003/PennyPilot)
+[![Tests](https://img.shields.io/badge/Tests-288%20Passed-success)](https://github.com/jayachandra2003/PennyPilot)
 
 > An intelligent, privacy-first personal finance platform combining deterministic integer accounting, grounded AI intelligence, and multi-format receipt digitization.
+
+**Live Application:** [https://pennypilot-frontend.vercel.app](https://pennypilot-frontend.vercel.app) · **Swagger API Docs:** [https://pennypilot-jkq6.onrender.com/docs](https://pennypilot-jkq6.onrender.com/docs)
+
+---
+
+## Live Deployment
+
+PennyPilot is deployed on a zero-budget cloud stack for portfolio demonstration:
+
+| Layer | Service | URL / Notes |
+|-------|---------|-------------|
+| **Frontend (React PWA)** | Vercel | [https://pennypilot-frontend.vercel.app](https://pennypilot-frontend.vercel.app) |
+| **Backend (FastAPI)** | Render (Free Tier) | [https://pennypilot-jkq6.onrender.com](https://pennypilot-jkq6.onrender.com) ([`/health`](https://pennypilot-jkq6.onrender.com/health)) |
+| **Database** | Neon PostgreSQL | Serverless PostgreSQL (`ap-southeast-1`) |
+
+> **Cold-Start Note:** The backend runs on Render's free instance tier, which spins down after 15 minutes of inactivity. The very first request after idle takes ~45–50 seconds to wake the container; subsequent requests run normally.
 
 ---
 
@@ -34,7 +52,7 @@ Built on the **"Quiet Ledger"** design philosophy, PennyPilot emphasizes typogra
 ### 3. Grounded AI Financial Copilot ("Compute, Then Explain")
 - **FactBundle Verification Architecture:** The generative model is strictly decoupled from financial arithmetic. Backend analytical engines compute verifiable `FactBundle` data structures in pure Python; the LLM receives these structured facts to translate them into clear narrative summaries.
 - **Evidence Verification:** Narrative responses are cross-referenced against the underlying FactBundle before rendering.
-- **Model Compatibility:** Configured for `gemini-3.8-flash` for multimodal receipt processing and narrative financial analysis (active when a Gemini API key is configured).
+- **3-Tier AI & OCR Chain:** Combines Google Gemini Flash (`gemini-2.0-flash` / `gemini-1.5-flash` when a Gemini API key is configured), Local Ollama (`qwen2.5:3b`), and a memory-bounded local RapidOCR ONNX engine + deterministic Python fallbacks.
 
 ### 4. Natural Language Quick-Add
 - **Conversational Logging:** Parse multi-item, mixed-currency expenses from plain language phrases (e.g., *"₹450 groceries and 120 coffee today"*).
@@ -100,13 +118,13 @@ Full desktop capabilities encapsulated in an ergonomic mobile layout with bottom
 ├───────────────────┬────────────────────────────────────────────────────────────────────┤
 │ Frontend          │ React 19, TypeScript, Vite, Tailwind CSS, TanStack Query v5        │
 │ UI & Data Viz     │ Lucide React, Recharts, Custom Quiet Ledger Design System          │
-│ Backend Framework │ Python 3.10+, FastAPI (ASGI), Pydantic v2, Uvicorn                 │
-│ Database & ORM    │ PostgreSQL 16 / SQLite, SQLAlchemy 2.0, Alembic Migrations         │
-│ Storage Provider  │ Pluggable StorageProvider (Local Disk & S3-compatible interfaces)  │
-│ Authentication    │ Google OAuth 2.0 (PKCE OpenID Connect), Bcrypt, PyJWT, First-Party │
-│                   │ SameSite Session Cookies                                           │
-│ AI & Vision       │ Google Gemini 3.8 Flash (Multimodal), RapidOCR Engine              │
-│ Quality & Testing │ Pytest (171 tests), Vitest (115 tests), Full TypeScript Validation │
+│ Backend Framework │ Python 3.11, FastAPI (ASGI), Pydantic v2, Uvicorn                  │
+│ Database & ORM    │ PostgreSQL (Neon) / SQLite, SQLAlchemy 2.0, Alembic Migrations     │
+│ Deployment        │ Vercel (Frontend CDN), Render (Backend API), Neon (PostgreSQL)     │
+│ Authentication    │ Google OAuth 2.0 (PKCE + Single-Use Exchange), Bcrypt, PyJWT,      │
+│                   │ Session & CSRF Protection                                          │
+│ AI & Vision       │ RapidOCR (ONNX Runtime), Gemini Flash / Local Ollama Fallbacks     │
+│ Quality & Testing │ Pytest (173 tests), Vitest (115 tests), Full TypeScript Validation │
 └───────────────────┴────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -244,10 +262,11 @@ FRONTEND_URL=http://localhost:5173
 BACKEND_BASE_URL=http://localhost:8000
 ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 
-# AI & OCR Engine (Optional - 3-Tier Fallback Chain)
+# AI & OCR Engine (Optional - Zero-Budget Fallback Chain)
 GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_VISION_MODEL=gemini-3.8-flash
-GEMINI_TEXT_MODEL=gemini-3.8-flash
+GROQ_API_KEY=your_groq_api_key_here
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=qwen2.5:3b
 
 # Brevo SMTP Configuration (Email Verification & Password Reset)
 SMTP_HOST=smtp-relay.brevo.com
@@ -270,12 +289,12 @@ GOOGLE_REDIRECT_URI=http://localhost:8000/api/v1/auth/google/callback
 
 PennyPilot enforces comprehensive automated testing across both client and server:
 
-### Run Backend Tests (171 Tests)
+### Run Backend Tests (173 Tests)
 ```bash
-# From repository root or backend/
+# From repository root
 pytest backend/tests
 ```
-Covers arithmetic precision, tax disaggregation, anomaly detection, session security, CSRF protection, and account lifecycle.
+Covers arithmetic precision, tax disaggregation, anomaly detection, OAuth PKCE & cross-origin exchange, session security, and migrations.
 
 ### Run Frontend Tests (115 Tests)
 ```bash
@@ -300,7 +319,7 @@ PennyPilot implements strict security-by-design standards across all execution p
 - **Strict SameSite First-Party Cookies:** Authentication sessions, CSRF protections, and OAuth PKCE verifiers use `SameSite=Lax`, `Secure=True` (in production/HTTPS), and `HttpOnly` flags to eliminate token theft via Cross-Site Scripting (XSS).
 - **Cryptographic Password Hashing:** User passwords are encrypted using `bcrypt` with per-user cryptographic salts and minimum complexity enforcement.
 - **Grounded FactBundle Architecture:** AI endpoints are decoupled from numerical calculations. All arithmetic, aggregations, and burn-rate metrics occur in pure Python integer paise, generating immutable `FactBundle` data structures that are cross-referenced with generated narrative output before presentation.
-- **Authenticated File Access:** Receipt files are accessed through authenticated backend streaming endpoints (`/api/v1/receipts/{id}/download`), enforcing user session validation rather than exposing direct public storage URLs.
+- **Authenticated File Access:** Receipt files are accessed through authenticated backend streaming endpoints (`/api/v1/receipts/file/{file_id}`), enforcing user session validation rather than exposing direct public storage URLs.
 
 ---
 
