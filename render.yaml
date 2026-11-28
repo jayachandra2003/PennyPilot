@@ -5,7 +5,7 @@ services:
     region: singapore
     plan: free
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt && alembic upgrade head
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: ENVIRONMENT
@@ -21,7 +21,7 @@ services:
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
         value: 1440
       - key: ALLOWED_ORIGINS
-        sync: false          # You will paste your Vercel URL after deploying frontend
+        sync: false          # Paste your Vercel URL after deploying frontend
       - key: FRONTEND_URL
         sync: false          # Same as ALLOWED_ORIGINS — your Vercel URL
       - key: SMTP_HOST
