@@ -1378,7 +1378,7 @@ export async function extractReceipt(file: File): Promise<ReceiptExtractResponse
     method: "POST",
     headers,
     body: formData,
-  }, 35000);
+  }, 60000);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     if (res.status === 404) {

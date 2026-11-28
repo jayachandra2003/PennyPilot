@@ -1,6 +1,10 @@
 """Pure domain receipt extraction and parsing engine (₹0 budget guarantee)."""
+import ctypes
+import gc
 import io
+import os
 import re
+import threading
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 import pypdf
@@ -13,6 +17,44 @@ from app.core.errors import BadRequestException
 
 # Maximum file size: 5 MB
 MAX_RECEIPT_FILE_SIZE = 5 * 1024 * 1024
+
+# Constrained OCR dimension & singleton lock to keep peak RAM safely inside 512 MB free-tier containers
+MAX_OCR_IMAGE_SIDE = 1120
+_OCR_ENGINE: Any = None
+_OCR_LOCK = threading.Lock()
+
+
+def _trim_process_memory() -> None:
+    """Force garbage collection and return freed C++ ONNX/OpenCV heap buffers to OS on Linux."""
+    gc.collect()
+    if os.name == "posix":
+        try:
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except Exception:
+            pass
+
+
+def _get_ocr_engine() -> Any:
+    """Return thread-safe cached RapidOCR engine tuned for low memory usage."""
+    global _OCR_ENGINE
+    if _OCR_ENGINE is None:
+        with _OCR_LOCK:
+            if _OCR_ENGINE is None:
+                os.environ.setdefault("OMP_NUM_THREADS", "1")
+                os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+                os.environ.setdefault("MKL_NUM_THREADS", "1")
+                from rapidocr_onnxruntime import RapidOCR
+
+                _OCR_ENGINE = RapidOCR(
+                    use_cls=False,
+                    det_limit_side_len=960,
+                    det_limit_type="max",
+                    max_side_len=MAX_OCR_IMAGE_SIDE,
+                    rec_batch_num=1,
+                    intra_op_num_threads=1,
+                    inter_op_num_threads=1,
+                )
+    return _OCR_ENGINE
 
 # Category mapping keywords
 CATEGORY_KEYWORDS: Dict[str, List[str]] = {
@@ -150,20 +192,25 @@ def extract_raw_text(file_bytes: bytes, ext: str) -> Tuple[str, str, List[str]]:
 
     elif ext in (".png", ".jpg", ".webp"):
         # Image handling: Local RapidOCR engine -> Gemini Vision fallback -> Manual review
+        img_array = None
         try:
             with Image.open(io.BytesIO(file_bytes)) as img:
                 img.verify()
             with Image.open(io.BytesIO(file_bytes)) as img:
                 transposed = ImageOps.exif_transpose(img)
-                rgb_img = transposed.convert("RGB")
-                width, height = rgb_img.size
+                width, height = transposed.size
                 if width < 50 or height < 50:
                     warnings.append("Low-resolution image; manual review recommended.")
-                # Prevent OOM on memory-constrained servers (e.g. Render 512MB RAM) by bounding max dimension to 2000px
-                if max(width, height) > 2000:
+                # Bound max dimension to 1120px BEFORE RGB conversion to prevent OOM on 512MB RAM servers
+                if max(width, height) > MAX_OCR_IMAGE_SIDE:
                     resample_mode = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.LANCZOS)
-                    rgb_img.thumbnail((2000, 2000), resample_mode)
+                    transposed.thumbnail((MAX_OCR_IMAGE_SIDE, MAX_OCR_IMAGE_SIDE), resample_mode)
+                rgb_img = transposed if transposed.mode == "RGB" else transposed.convert("RGB")
                 img_array = np.array(rgb_img)
+                if rgb_img is not transposed:
+                    rgb_img.close()
+                if transposed is not img:
+                    transposed.close()
         except Exception as e:
             raise BadRequestException(
                 message=f"Corrupt or invalid image file: {str(e)}",
@@ -172,9 +219,9 @@ def extract_raw_text(file_bytes: bytes, ext: str) -> Tuple[str, str, List[str]]:
 
         # 1. Attempt RapidOCR (100% free, local ONNX engine)
         try:
-            from rapidocr_onnxruntime import RapidOCR
-            ocr_engine = RapidOCR()
-            result, _ = ocr_engine(img_array)
+            ocr_engine = _get_ocr_engine()
+            with _OCR_LOCK:
+                result, _ = ocr_engine(img_array)
             if result:
                 reconstructed = reconstruct_spatial_lines(result)
                 full_text = "\n".join(reconstructed).strip()
@@ -184,6 +231,10 @@ def extract_raw_text(file_bytes: bytes, ext: str) -> Tuple[str, str, List[str]]:
             pass
         except Exception as ocr_err:
             warnings.append(f"Local OCR engine encountered an error: {str(ocr_err)}")
+        finally:
+            if img_array is not None:
+                del img_array
+            _trim_process_memory()
 
         # 2. Attempt Hosted Gemini Vision if API key is present
         if getattr(settings, "GEMINI_API_KEY", None):

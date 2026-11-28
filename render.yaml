@@ -50,3 +50,7 @@ services:
         value: Asia/Kolkata
       - key: DEFAULT_CURRENCY
         value: INR
+      - key: MALLOC_ARENA_MAX
+        value: "2"
+      - key: OMP_NUM_THREADS
+        value: "1"

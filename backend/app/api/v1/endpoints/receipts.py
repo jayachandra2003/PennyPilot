@@ -5,6 +5,7 @@ import uuid
 from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, Depends, File, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -70,8 +71,8 @@ async def extract_receipt_details(
     with open(saved_path, "wb") as f:
         f.write(content)
 
-    # 3. Extract text from document / image
-    raw_text, extraction_method, warnings = extract_raw_text(content, ext)
+    # 3. Extract text from document / image off the async event loop
+    raw_text, extraction_method, warnings = await run_in_threadpool(extract_raw_text, content, ext)
 
     # 4. Fetch user categories for intelligent deterministic matching
     user_cats = (
