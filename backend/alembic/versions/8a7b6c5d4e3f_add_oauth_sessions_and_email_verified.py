@@ -75,7 +75,7 @@ def upgrade() -> None:
 
     # 4. Alter users table for nullable password_hash and email_verified
     with op.batch_alter_table('users', schema=None) as batch_op:
-        batch_op.add_column(sa.Column('email_verified', sa.Boolean(), server_default=sa.text('0'), nullable=False))
+        batch_op.add_column(sa.Column('email_verified', sa.Boolean(), server_default=sa.text('false'), nullable=False))
         batch_op.alter_column('password_hash', existing_type=sa.String(length=255), nullable=True)
 
 

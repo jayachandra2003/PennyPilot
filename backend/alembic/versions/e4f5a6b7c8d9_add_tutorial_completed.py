@@ -25,7 +25,7 @@ def upgrade() -> None:
                 'tutorial_completed',
                 sa.Boolean(),
                 nullable=False,
-                server_default='0',
+                server_default='false',
             )
         )
 

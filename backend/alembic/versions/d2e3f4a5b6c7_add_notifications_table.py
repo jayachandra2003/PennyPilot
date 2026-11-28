@@ -25,7 +25,7 @@ def upgrade() -> None:
         sa.Column('title', sa.String(length=150), nullable=False),
         sa.Column('message', sa.Text(), nullable=False),
         sa.Column('link_path', sa.String(length=255), nullable=True),
-        sa.Column('is_read', sa.Boolean(), server_default='0', nullable=False),
+        sa.Column('is_read', sa.Boolean(), server_default='false', nullable=False),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),

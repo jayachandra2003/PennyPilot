@@ -25,7 +25,7 @@ def upgrade() -> None:
                 'onboarding_completed',
                 sa.Boolean(),
                 nullable=False,
-                server_default='1',
+                server_default='true',
             )
         )
         batch_op.add_column(
